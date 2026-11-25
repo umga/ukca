@@ -50,6 +50,9 @@ INTEGER, SAVE :: trk_nneg(maxsp)
 INTEGER, SAVE :: trk_nsnap
 !$OMP THREADPRIVATE(trk_min, trk_max, trk_nzero, trk_nsmall, trk_nbig,         &
 !$OMP               trk_nneg, trk_nsnap)
+! Smallest value above zero during one solver call (one copy per thread)
+REAL, SAVE    :: trk_pmin(maxsp)
+!$OMP THREADPRIVATE(trk_pmin)
 
 CHARACTER(LEN=*), PARAMETER :: fmt_trk =                                       &
   '(A,5(1X,I0),1X,A,1X,I0,1X,A,2(1X,ES15.6E3),4(1X,I0),2(1X,ES15.6E3),5(1X,I0))'
@@ -71,6 +74,8 @@ INTEGER, SAVE :: acc_nsmall(maxlev,maxsp)
 INTEGER, SAVE :: acc_nbig(maxlev,maxsp)
 INTEGER, SAVE :: acc_nneg(maxlev,maxsp)
 INTEGER, SAVE :: acc_npos(maxlev,maxsp)
+REAL, SAVE    :: acc_epmin(maxlev,maxsp)   ! smallest end value above zero
+REAL, SAVE    :: acc_tpmin(maxlev,maxsp)   ! smallest value above zero inside the call
 INTEGER, SAVE :: lev_ncalls(maxlev)
 INTEGER, SAVE :: lev_npts(maxlev)
 INTEGER, SAVE :: lev_ntrack(maxlev)
@@ -84,7 +89,7 @@ INTEGER, SAVE :: acc_nsp = 0
 LOGICAL, SAVE :: acc_init = .FALSE.
 
 CHARACTER(LEN=*), PARAMETER :: fmt_lev =                                       &
-  '(A,5(1X,I0),1X,A,2(1X,I0),4(1X,ES15.6E3),5(1X,I0),2(1X,ES24.14E3))'
+  '(A,5(1X,I0),1X,A,2(1X,I0),4(1X,ES15.6E3),5(1X,I0),2(1X,ES24.14E3),2(1X,ES15.6E3))'
 CHARACTER(LEN=*), PARAMETER :: fmt_lvl = '(A,15(1X,I0))'
 
 ! prod (1), slos (2) and fdot (3) tracked through the solver call, one copy
@@ -214,6 +219,7 @@ trk_nsmall(:) = 0
 trk_nbig(:)   = 0
 trk_nneg(:)   = 0
 trk_nsnap     = 0
+trk_pmin(:)   = big
 rt_min(:,:)    = big
 rt_max(:,:)    = -big
 rt_nzero(:,:)  = 0
@@ -244,6 +250,7 @@ DO j = 1, SIZE(arr, 2)
                   COUNT(arr(:,j) > 0.0 .AND. arr(:,j) < tiny32)
   trk_nbig(j)   = trk_nbig(j)   + COUNT(arr(:,j) > huge32)
   trk_nneg(j)   = trk_nneg(j)   + COUNT(arr(:,j) < 0.0)
+  trk_pmin(j) = MIN(trk_pmin(j), MINVAL(arr(:,j), MASK=(arr(:,j) > 0.0)))
 END DO
 trk_nsnap = trk_nsnap + 1
 
@@ -326,6 +333,8 @@ acc_nsmall(:,:)  = 0
 acc_nbig(:,:)    = 0
 acc_nneg(:,:)    = 0
 acc_npos(:,:)    = 0
+acc_epmin(:,:)   = big
+acc_tpmin(:,:)   = big
 lev_ncalls(:)    = 0
 lev_npts(:)      = 0
 lev_ntrack(:)    = 0
@@ -402,6 +411,9 @@ DO j = 1, nsp
   acc_nbig(nlev,j)   = acc_nbig(nlev,j)   + trk_nbig(j)
   acc_nneg(nlev,j)   = acc_nneg(nlev,j)   + trk_nneg(j)
   acc_npos(nlev,j)   = acc_npos(nlev,j)   + COUNT(arr(:,j) > 0.0)
+  acc_epmin(nlev,j) = MIN(acc_epmin(nlev,j),                                   &
+        MINVAL(arr(:,j), MASK=(arr(:,j) > 0.0)))
+  acc_tpmin(nlev,j) = MIN(acc_tpmin(nlev,j), trk_pmin(j))
   acc_sumlog(nlev,j) = acc_sumlog(nlev,j) +                                    &
         SUM(LOG10(MAX(arr(:,j), tiny_r)), MASK=(arr(:,j) > 0.0))
   acc_sumlog2(nlev,j) = acc_sumlog2(nlev,j) +                                  &
@@ -444,7 +456,8 @@ DO lev = 1, maxlev
           acc_tmin(lev,j), acc_tmax(lev,j),                                    &
           acc_nzero(lev,j), acc_nsmall(lev,j), acc_nbig(lev,j),                &
           acc_nneg(lev,j), acc_npos(lev,j),                                    &
-          acc_sumlog(lev,j), acc_sumlog2(lev,j)
+          acc_sumlog(lev,j), acc_sumlog2(lev,j),                               &
+          acc_epmin(lev,j), acc_tpmin(lev,j)
     CALL umPrint(umMessage, src='asad_range_mod')
   END DO
   DO id = 1, nrt
