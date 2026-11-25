@@ -59,7 +59,7 @@ CHARACTER(LEN=*), PARAMETER :: fmt_trk =                                       &
 ! Tables by level and species, kept over a period (shared by the threads:
 ! each model level is handled by one thread at a time)
 INTEGER, PARAMETER :: maxlev = 150
-INTEGER, PARAMETER :: period_steps = 72   ! 10 days = 720 at 72 steps per day; 72 for a one-day run
+INTEGER, PARAMETER :: period_steps = 720   ! 10 days = 720 at 72 steps per day; 72 for a one-day run
 REAL, PARAMETER    :: event_big = 1.0e29
 REAL, PARAMETER    :: tiny_r = TINY(1.0)
 
