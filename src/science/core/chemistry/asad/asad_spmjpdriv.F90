@@ -124,7 +124,7 @@ USE asad_ftoy_mod, ONLY: asad_ftoy
 USE asad_range_mod, ONLY: asad_range_print, asad_range_reset,                  &
                           asad_range_track, asad_range_print_tracked
 USE asad_range_mod, ONLY: asad_range_print_conv, asad_range_accumulate,        &
-                          asad_range_accumulate_rates, asad_range_accumulate_rk
+                          asad_range_accumulate_rates, asad_range_accumulate_rk, clip32
 
 IMPLICIT NONE
 
@@ -192,6 +192,8 @@ CALL asad_range_track(y(1:n_points,:))
 
 ! ASADRK: rate coefficients of all reactions (computed before the iterations)
 CALL asad_range_accumulate_rk(rk(1:n_points,1:jpnr), nlev, n_points)
+! Clipping test, stage 2 (after the rk table, so it shows unclipped values)
+rk(1:n_points,:) = clip32(rk(1:n_points,:))
 
 ! Start iterations here.
 num_iter = 0

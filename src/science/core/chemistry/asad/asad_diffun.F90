@@ -152,6 +152,9 @@ DO j = 1, nf
   END DO
 END DO
 
+! Clipping test, stage 2
+fdot(1:kl,:) = clip32(fdot(1:kl,:))
+
 ! GC_Faster range study: min, max and counts of prod, slos and fdot
 CALL asad_range_track_rates(prod(1:kl,:), slos(1:kl,:), fdot(1:kl,:))
 

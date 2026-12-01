@@ -122,6 +122,7 @@ USE asad_mod,            ONLY: prod, slos, y, rk, prk,                         &
                                nldepx, nnfrp, jpspec, jpnr
 USE parkind1, ONLY: jprb, jpim
 USE yomhook, ONLY: lhook, dr_hook
+USE asad_range_mod, ONLY: clip32
 IMPLICIT NONE
 
 INTEGER, INTENT(IN) :: kl
@@ -199,6 +200,9 @@ DO jr = iunip1, jpnr
     prk(jl,jr) = rk(jl,jr) * y(jl,ir1) * y(jl,ir2)
   END DO
 END DO
+
+! Clipping test, stage 2
+prk(1:kl,:) = clip32(prk(1:kl,:))
 
 !       3.  Compute production & loss term; see method for details.
 !           ------- ---------- - ---- ----- --- ------ --- --------
@@ -297,6 +301,10 @@ IF ( ldepem ) THEN
   END DO
 
 END IF
+
+! Clipping test, stage 2
+prod(1:kl,:) = clip32(prod(1:kl,:))
+slos(1:kl,:) = clip32(slos(1:kl,:))
 
 IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
 RETURN

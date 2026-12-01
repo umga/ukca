@@ -79,7 +79,7 @@ USE asad_mod,               ONLY:  deriv, y, rk, peps,                         &
                                    o3p_in_ss, n_in_ss, h_in_ss
 USE parkind1, ONLY: jprb, jpim
 USE yomhook, ONLY: lhook, dr_hook
-
+USE asad_range_mod, ONLY: clip32
 
 IMPLICIT NONE
 
@@ -236,6 +236,8 @@ DO ix = 1,nsst
   !
   ! Steady state and derivatives of steady state
   y(1:kl,nssi(ix)) = ssnum(1:kl)/ssden(1:kl)
+    ! Clipping test, stage 2
+  y(1:kl,nssi(ix)) = clip32(y(1:kl,nssi(ix)))
   IF (ix < 5) THEN
     DO jr =1,4
       deriv(1:kl,ix,jr) =                                                      &
