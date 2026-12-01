@@ -22,6 +22,7 @@ PUBLIC :: asad_range_print_conv
 PUBLIC :: asad_range_accumulate, asad_range_flush
 PUBLIC :: asad_range_track_rates, asad_range_accumulate_rates
 PUBLIC :: asad_range_accumulate_rk
+PUBLIC :: clip32
 
 INTERFACE asad_range_print
   MODULE PROCEDURE asad_range_print_2d, asad_range_print_1d
@@ -59,7 +60,7 @@ CHARACTER(LEN=*), PARAMETER :: fmt_trk =                                       &
 ! Tables by level and species, kept over a period (shared by the threads:
 ! each model level is handled by one thread at a time)
 INTEGER, PARAMETER :: maxlev = 150
-INTEGER, PARAMETER :: period_steps = 720   ! 10 days = 720 at 72 steps per day; 72 for a one-day run
+INTEGER, PARAMETER :: period_steps = 72   ! 10 days = 720 at 72 steps per day; 72 for a one-day run
 REAL, PARAMETER    :: event_big = 1.0e29
 REAL, PARAMETER    :: tiny_r = TINY(1.0)
 
@@ -134,6 +135,15 @@ CHARACTER(LEN=64), SAVE :: rk_label(maxrx) = ' '
 INTEGER, SAVE :: rk_nrx = 0
 
 CONTAINS
+
+! Clipping test: 0 < |x| < clip_min becomes clip_min with the same sign
+ELEMENTAL FUNCTION clip32(x) RESULT(c)
+REAL, INTENT(IN) :: x
+REAL :: c
+REAL, PARAMETER :: clip_min = 1.2e-38
+c = x
+IF (x /= 0.0 .AND. ABS(x) < clip_min) c = SIGN(clip_min, x)
+END FUNCTION clip32
 
 !------------------------------------------------------------------------------
 SUBROUTINE asad_range_set_time(timestep_number, year, month, day, hour)

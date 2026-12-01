@@ -76,11 +76,11 @@ SUBROUTINE asad_diffun( kl )
 
 USE asad_mod,               ONLY: fdot, ydot, prod, slos,                      &
                                   linfam, nodd, moffam, madvtr,                &
-                                  nf, nlf, jpcspf
+                                  nf, nlf, jpcspf, y
 USE parkind1, ONLY: jprb, jpim
 USE yomhook, ONLY: lhook, dr_hook
 USE asad_prls_mod, ONLY: asad_prls
-USE asad_range_mod, ONLY: asad_range_track_rates
+USE asad_range_mod, ONLY: asad_range_track_rates, clip32
 IMPLICIT NONE
 
 INTEGER, INTENT(IN) :: kl      ! No of spatial points
@@ -117,6 +117,9 @@ END DO
 
 !       2. Calculate production & loss terms of individual species
 !          --------- ---------- - ---- ----- -- ---------- -------
+
+! Clipping test, stage 1
+y(1:kl,:) = clip32(y(1:kl,:))
 
 CALL asad_prls( kl, nf, nlf, gdepem )
 

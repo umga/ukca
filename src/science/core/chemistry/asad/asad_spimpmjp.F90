@@ -270,7 +270,7 @@ USE asad_diffun_mod,    ONLY: asad_diffun
 USE asad_fuljac_mod,    ONLY: asad_fuljac
 USE asad_steady_mod,    ONLY: asad_steady
 USE asad_ftoy_mod,      ONLY: asad_ftoy
-USE asad_range_mod,     ONLY: asad_range_track
+USE asad_range_mod,     ONLY: asad_range_track, clip32
 
 IMPLICIT NONE
 
@@ -359,6 +359,7 @@ damp1 = 0.5
 !  Save values of f at start of step
 f_initial = f
 WHERE (f<f_min) f = f_min
+f = clip32(f)
 
 ! Call ASAD_STEADY at start of step to initialise deriv properly
 IF (nstst /= 0)  CALL asad_steady( n_points )
@@ -381,6 +382,7 @@ CALL spfuljac(n_points,cdt,f_min,nonzero_map,spfj)
 
 ! Call forward Euler to make first guess, f_0 for f(t=n+1) (next timestep)
 CALL forward_euler(n_points, f, f_initial, f_min, nonzero_map, spfj)
+f = clip32(f)
 
 ! Start Newton-Raphson loop to generate estimates f_1, f_2, f_3,... for f(t=n+1)
 DO iter=1,ukca_config%nrsteps
@@ -537,6 +539,7 @@ DO iter=1,ukca_config%nrsteps
       f(jl,jtr) = ztmp
     END DO
   END DO
+  f = clip32(f)
 
   IF (count_negatives > maxneg) THEN
     ! Exit if number of negative values exceeds threshold
@@ -575,6 +578,7 @@ DO iter=1,ukca_config%nrsteps
       ! as intelligent a way as above, as we are not exiting
       ! the routine directly after this step.
       f = ABS(f)
+      f = clip32(f)
     END IF
   END IF ! l_ukca_quasinewton
 
