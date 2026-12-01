@@ -429,6 +429,7 @@ DO iter=1,ukca_config%nrsteps
   ! Calculate G_f = (f(t=n+1) - f(t=n))/dt - fdot.
   ! Find f(t=n+1) such that G_f = 0.
   G_f = (f - f_initial)*deltt - fdot
+  G_f = clip32(G_f)
 
   ! Calculate residual error (the relative magnitude of G_f)
   CALL calc_residual_error(n_points,residual_error,G_f,f_min)
@@ -516,6 +517,7 @@ DO iter=1,ukca_config%nrsteps
 
   !  Filter increments
   f_incr = MIN(MAX(f_incr,-f_max),f_max)
+  f_incr = clip32(f_incr)
   CALL calc_error_norm(n_points,error_norm,f,f_incr,f_min)
 
   ! Apply increment f_k+1 = f_k + f_incr
@@ -563,6 +565,7 @@ DO iter=1,ukca_config%nrsteps
 
       G_f_old = G_f
       G_f     = (f - f_initial)*deltt - fdot
+      G_f = clip32(G_f)
       delta_G = G_f - G_f_old
 
       DO jl=1,n_points
@@ -570,8 +573,9 @@ DO iter=1,ukca_config%nrsteps
                     /DOT_PRODUCT(delta_G(jl,:),delta_G(jl,:))
         G_ftmp(jl,:) = G_f(jl,:)*(1.0 - coeff)
       END DO
-
+      G_ftmp = clip32(G_ftmp)
       CALL spresolv2(n_points,G_ftmp,f_incr,f_min,modified_map,spfj,max_val)
+      f_incr = clip32(f_incr)
 
       f = f + f_incr
       ! remove negative values. Does not need to be done in

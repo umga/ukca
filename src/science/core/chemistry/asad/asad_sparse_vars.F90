@@ -460,6 +460,7 @@ USE asad_mod, ONLY: ctype, deriv, dpd, dpw, f, jpcspf, jpfm, jpif, jpmsp,      &
                     fracterms, base_tracer, ffrac, y, total
 USE parkind1, ONLY: jprb, jpim
 USE yomhook, ONLY: lhook, dr_hook
+USE asad_range_mod, ONLY: clip32
 
 IMPLICIT NONE
 
@@ -585,6 +586,8 @@ END IF
 DO p = 1, total
   spfj(:,p) = spfj(:,p) / f(:,base_tracer(p))   ! filter f earlier!
 END DO
+! Clipping test, stage 3
+spfj(:,:) = clip32(spfj(:,:))
 
 !
 IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
@@ -599,6 +602,7 @@ SUBROUTINE splinslv2(n_points, bb, xx, min_pivot, max_val,                     &
 USE asad_mod, ONLY: jpcspf, spfjsize_max, total
 USE parkind1, ONLY: jprb, jpim
 USE yomhook, ONLY: lhook, dr_hook
+USE asad_range_mod, ONLY: clip32
 
 IMPLICIT NONE
 !
@@ -686,11 +690,13 @@ DO kr = 1, jpcspf
   ELSE WHERE
     pivot(:) = max_val
   END WHERE
+  pivot(:) = clip32(pivot(:))
   !        PIVOT = 1./spfj(:,modified_map(kr,kr))
   DO i = kr+1, jpcspf
     ikr = modified_map(i,kr)
     IF (ikr > 0) THEN
       kfact = spfj(:,ikr)*pivot
+      kfact = clip32(kfact)
       spfj(:,ikr) = kfact
       DO j = kr+1, jpcspf
         krj = modified_map(kr,j)
@@ -699,11 +705,11 @@ DO kr = 1, jpcspf
           ! Distinguish whether matrix element is zero or not. If not, proceed
           ! as in dense case. If it is, create new matrix element.
           IF (ij > 0) THEN
-            spfj(:,ij) = spfj(:,ij) - kfact*spfj(:,krj)
+            spfj(:,ij) = clip32(spfj(:,ij) - kfact*spfj(:,krj))
           ELSE
             total1 = total1 + 1
             modified_map(i,j) = total1
-            spfj(:,total1) = -kfact*spfj(:,krj)
+            spfj(:,total1) = clip32(-kfact*spfj(:,krj))
           END IF
         END IF
       END DO
@@ -752,6 +758,7 @@ SUBROUTINE spresolv2(n_points, bb, xx, min_pivot, modified_map, spfj, max_val)
 USE asad_mod, ONLY: jpcspf, reorder, spfjsize_max
 USE parkind1, ONLY: jprb, jpim
 USE yomhook, ONLY: lhook, dr_hook
+USE asad_range_mod, ONLY: clip32
 
 IMPLICIT NONE
 
@@ -794,7 +801,7 @@ END DO
 DO kr = 1, jpcspf-1
   DO i = kr+1, jpcspf
     ikr = modified_map(i,kr)
-    IF (ikr > 0) bb1(:,i) = bb1(:,i) - spfj(:,ikr)*bb1(:,kr)
+    IF (ikr > 0) bb1(:,i) = clip32(bb1(:,i) - spfj(:,ikr)*bb1(:,kr))
   END DO
 END DO
 
@@ -803,7 +810,7 @@ DO kr = jpcspf, 1, -1
   xx1(:,kr) = bb1(:,kr)
   DO j = kr+1, jpcspf
     krj = modified_map(kr,j)
-    IF (krj > 0) xx1(:,kr) = xx1(:,kr) - spfj(:,krj)*xx1(:,j)
+    IF (krj > 0) xx1(:,kr) = clip32(xx1(:,kr) - spfj(:,krj)*xx1(:,j))
   END DO
   pivot(:) = spfj(:,modified_map(kr,kr))
   WHERE (ABS(pivot) < min_pivot) pivot = min_pivot
@@ -812,6 +819,7 @@ DO kr = jpcspf, 1, -1
   ELSE
     xx1(:,kr) = xx1(:,kr) / pivot
   END IF
+    xx1(:,kr) = clip32(xx1(:,kr))
 END DO
 
 ! Part (d) determine x, apply transpose(P) to z, P'z = x
