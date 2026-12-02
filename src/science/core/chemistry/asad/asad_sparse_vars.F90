@@ -602,7 +602,7 @@ SUBROUTINE splinslv2(n_points, bb, xx, min_pivot, max_val,                     &
 USE asad_mod, ONLY: jpcspf, spfjsize_max, total
 USE parkind1, ONLY: jprb, jpim
 USE yomhook, ONLY: lhook, dr_hook
-USE asad_range_mod, ONLY: clip32
+USE asad_range_mod, ONLY: clip32, asad_range_ls
 
 IMPLICIT NONE
 !
@@ -661,6 +661,9 @@ CHARACTER(LEN=*), PARAMETER :: RoutineName='SPLINSLV2'
 
 IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
 
+DO j = 1, total
+  CALL asad_range_ls(1, spfj(:,j))
+END DO
 ! Filter sparse Jacobian
 #if defined(IBM_XL_FORTRAN)
 ! Version optimised for IBM by using the fsel IBM-only intrinsic
@@ -690,6 +693,7 @@ DO kr = 1, jpcspf
   ELSE WHERE
     pivot(:) = max_val
   END WHERE
+    CALL asad_range_ls(2, pivot)
   pivot(:) = clip32(pivot(:))
   !        PIVOT = 1./spfj(:,modified_map(kr,kr))
   DO i = kr+1, jpcspf
@@ -715,6 +719,9 @@ DO kr = 1, jpcspf
       END DO
     END IF
   END DO
+END DO
+DO j = 1, total1
+  CALL asad_range_ls(3, spfj(:,j))
 END DO
 
 ! Filter sparse Jacobian
@@ -758,7 +765,7 @@ SUBROUTINE spresolv2(n_points, bb, xx, min_pivot, modified_map, spfj, max_val)
 USE asad_mod, ONLY: jpcspf, reorder, spfjsize_max
 USE parkind1, ONLY: jprb, jpim
 USE yomhook, ONLY: lhook, dr_hook
-USE asad_range_mod, ONLY: clip32
+USE asad_range_mod, ONLY: clip32, asad_range_ls
 
 IMPLICIT NONE
 
@@ -804,6 +811,9 @@ DO kr = 1, jpcspf-1
     IF (ikr > 0) bb1(:,i) = clip32(bb1(:,i) - spfj(:,ikr)*bb1(:,kr))
   END DO
 END DO
+DO i = 1, jpcspf
+  CALL asad_range_ls(4, bb1(:,i))
+END DO
 
 ! Part (c) back-substitution: find z where U z = w
 DO kr = jpcspf, 1, -1
@@ -819,6 +829,7 @@ DO kr = jpcspf, 1, -1
   ELSE
     xx1(:,kr) = xx1(:,kr) / pivot
   END IF
+  CALL asad_range_ls(5, xx1(:,kr))
     xx1(:,kr) = clip32(xx1(:,kr))
 END DO
 

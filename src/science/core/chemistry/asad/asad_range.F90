@@ -23,6 +23,7 @@ PUBLIC :: asad_range_accumulate, asad_range_flush
 PUBLIC :: asad_range_track_rates, asad_range_accumulate_rates
 PUBLIC :: asad_range_accumulate_rk
 PUBLIC :: clip32
+PUBLIC :: asad_range_ls
 
 INTERFACE asad_range_print
   MODULE PROCEDURE asad_range_print_2d, asad_range_print_1d
@@ -134,6 +135,28 @@ INTEGER, SAVE :: rk_nval(maxlev)
 CHARACTER(LEN=64), SAVE :: rk_label(maxrx) = ' '
 INTEGER, SAVE :: rk_nrx = 0
 
+! Clipping switch: .FALSE. = clip32 returns its input
+LOGICAL, PARAMETER :: clip_on = .FALSE.
+
+! Linear solver: 1 matrix at entry, 2 inverse pivot, 3 matrix after
+! factorisation, 4 right-hand side after forward step, 5 solution
+INTEGER, PARAMETER :: nls = 5
+CHARACTER(LEN=5), PARAMETER :: ls_name(nls) =                                  &
+  [CHARACTER(LEN=5) :: 'MAT0', 'PIVOT', 'MATLU', 'BFWD', 'XSOL']
+! One solver call, one copy per thread. ls_cnt: zero, small, big, negative, all
+REAL, SAVE    :: ls_min(nls)
+REAL, SAVE    :: ls_max(nls)
+REAL, SAVE    :: ls_pmin(nls)
+INTEGER, SAVE :: ls_cnt(5,nls)
+!$OMP THREADPRIVATE(ls_min, ls_max, ls_pmin, ls_cnt)
+! Tables by level, kept over a period
+REAL, SAVE    :: acl_min(maxlev,nls)
+REAL, SAVE    :: acl_max(maxlev,nls)
+REAL, SAVE    :: acl_pmin(maxlev,nls)
+INTEGER, SAVE :: acl_cnt(maxlev,5,nls)
+CHARACTER(LEN=*), PARAMETER :: fmt_ls =                                        &
+  '(A,5(1X,I0),1X,A,2(1X,I0),2(1X,ES15.6E3),5(1X,I0),1X,ES15.6E3)'
+
 CONTAINS
 
 ! Clipping test: 0 < |x| < clip_min becomes clip_min with the same sign
@@ -142,7 +165,7 @@ REAL, INTENT(IN) :: x
 REAL :: c
 REAL, PARAMETER :: clip_min = 1.2e-38
 c = x
-IF (x /= 0.0 .AND. ABS(x) < clip_min) c = SIGN(clip_min, x)
+IF (clip_on .AND. x /= 0.0 .AND. ABS(x) < clip_min) c = SIGN(clip_min, x)
 END FUNCTION clip32
 
 !------------------------------------------------------------------------------
@@ -238,6 +261,10 @@ rt_nbig(:,:)   = 0
 rt_nneg(:,:)   = 0
 rt_n(:)        = 0
 rt_nsnap       = 0
+ls_min(:)   = big
+ls_max(:)   = -big
+ls_pmin(:)  = big
+ls_cnt(:,:) = 0
 
 END SUBROUTINE asad_range_reset
 
@@ -367,6 +394,10 @@ rk_nsmall(:,:)    = 0
 rk_nbig(:,:)      = 0
 rk_nneg(:,:)      = 0
 rk_nval(:)        = 0
+acl_min(:,:)   = big
+acl_max(:,:)   = -big
+acl_pmin(:,:)  = big
+acl_cnt(:,:,:) = 0
 
 END SUBROUTINE asad_range_acc_reset
 
@@ -438,6 +469,10 @@ IF (n_fail > 0) lev_nfailcalls(nlev) = lev_nfailcalls(nlev) + 1
 lev_nf2(nlev)    = lev_nf2(nlev) + n_fail2
 lev_nf3(nlev)    = lev_nf3(nlev) + n_fail3
 IF (l_noconv) lev_nnoconv(nlev) = lev_nnoconv(nlev) + 1
+acl_min(nlev,:)   = MIN(acl_min(nlev,:), ls_min(:))
+acl_max(nlev,:)   = MAX(acl_max(nlev,:), ls_max(:))
+acl_pmin(nlev,:)  = MIN(acl_pmin(nlev,:), ls_pmin(:))
+acl_cnt(nlev,:,:) = acl_cnt(nlev,:,:) + ls_cnt(:,:)
 
 END SUBROUTINE asad_range_accumulate
 
@@ -487,6 +522,12 @@ DO lev = 1, maxlev
           rk_tmin(lev,j), rk_tmax(lev,j),                                      &
           rk_nzero(lev,j), rk_nsmall(lev,j), rk_nbig(lev,j),                   &
           rk_nneg(lev,j), rk_nval(lev)
+    CALL umPrint(umMessage, src='asad_range_mod')
+  END DO
+  DO j = 1, nls
+    WRITE(umMessage, fmt_ls) 'ASADLS', step_no, ymdh, TRIM(ls_name(j)),        &
+          lev, mype, acl_min(lev,j), acl_max(lev,j), acl_cnt(lev,:,j),         &
+          acl_pmin(lev,j)
     CALL umPrint(umMessage, src='asad_range_mod')
   END DO
 END DO
@@ -669,5 +710,34 @@ END DO
 rk_nval(nlev) = rk_nval(nlev) + npts
 
 END SUBROUTINE asad_range_accumulate_rk
+
+!------------------------------------------------------------------------------
+! Linear solver: add the values of one vector to quantity q of this call.
+SUBROUTINE asad_range_ls(q, v)
+
+IMPLICIT NONE
+
+INTEGER, INTENT(IN) :: q
+REAL,    INTENT(IN) :: v(:)
+
+INTEGER :: jl
+REAL    :: a
+
+DO jl = 1, SIZE(v)
+  a = ABS(v(jl))
+  ls_min(q) = MIN(ls_min(q), v(jl))
+  ls_max(q) = MAX(ls_max(q), v(jl))
+  IF (a == 0.0) THEN
+    ls_cnt(1,q) = ls_cnt(1,q) + 1
+  ELSE
+    ls_pmin(q) = MIN(ls_pmin(q), a)
+    IF (a < tiny32) ls_cnt(2,q) = ls_cnt(2,q) + 1
+    IF (a > huge32) ls_cnt(3,q) = ls_cnt(3,q) + 1
+  END IF
+  IF (v(jl) < 0.0) ls_cnt(4,q) = ls_cnt(4,q) + 1
+END DO
+ls_cnt(5,q) = ls_cnt(5,q) + SIZE(v)
+
+END SUBROUTINE asad_range_ls
 
 END MODULE asad_range_mod
