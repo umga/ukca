@@ -24,6 +24,7 @@ PUBLIC :: asad_range_track_rates, asad_range_accumulate_rates
 PUBLIC :: asad_range_accumulate_rk
 PUBLIC :: clip32
 PUBLIC :: asad_range_ls
+PUBLIC :: asad_range_cs2
 
 INTERFACE asad_range_print
   MODULE PROCEDURE asad_range_print_2d, asad_range_print_1d
@@ -739,5 +740,34 @@ END DO
 ls_cnt(5,q) = ls_cnt(5,q) + SIZE(v)
 
 END SUBROUTINE asad_range_ls
+
+!------------------------------------------------------------------------------
+! CS2 test: the CS2 tracer (mass mixing ratio) on this task, first 12 steps
+SUBROUTINE asad_range_cs2(point, timestep_number, tracers)
+
+USE asad_mod, ONLY: advt, jpctr
+
+IMPLICIT NONE
+
+CHARACTER(LEN=*), INTENT(IN) :: point
+INTEGER,          INTENT(IN) :: timestep_number
+REAL,             INTENT(IN) :: tracers(:,:,:,:)
+
+INTEGER :: k
+
+IF (timestep_number > 12) RETURN
+
+DO k = 1, jpctr
+  IF (advt(k) == 'CS2') THEN
+    WRITE(umMessage, '(A,1X,A,2(1X,I0),2(1X,ES15.6E3),2(1X,I0))')             &
+      'ASADCS2', point, timestep_number, mype,                                 &
+      MINVAL(tracers(:,:,:,k), MASK=(tracers(:,:,:,k) > 0.0)),                 &
+      MAXVAL(tracers(:,:,:,k)),                                                &
+      COUNT(tracers(:,:,:,k) == 0.0), SIZE(tracers(:,:,:,k))
+    CALL umPrint(umMessage, src='asad_range_mod')
+  END IF
+END DO
+
+END SUBROUTINE asad_range_cs2
 
 END MODULE asad_range_mod

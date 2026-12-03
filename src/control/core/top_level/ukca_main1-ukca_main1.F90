@@ -220,7 +220,8 @@ USE ukca_chem_diags_mod,    ONLY: ukca_chem_diags
 USE ukca_chemistry_ctl_mod, ONLY: ukca_chemistry_ctl
 USE ukca_chemistry_ctl_col_mod, ONLY: ukca_chemistry_ctl_col
 USE ukca_chemistry_ctl_full_mod, ONLY: ukca_chemistry_ctl_full
-USE asad_range_mod,         ONLY: asad_range_set_time, asad_range_flush
+USE asad_range_mod,         ONLY: asad_range_set_time, asad_range_flush,       &
+                                  asad_range_cs2
 USE ukca_activate_mod,      ONLY: ukca_activate
 USE ukca_aero_ctl_mod,      ONLY: ukca_aero_ctl
 USE ukca_mode_diags_mod,    ONLY: ukca_mode_diags_alloc, ukca_mode_diags,      &
@@ -1708,6 +1709,8 @@ END IF
 ! 4.1 Age-of-air
 ! ----------------------------------------------------------------------
 
+CALL asad_range_cs2('1_in', timestep_number, all_tracers)
+
 IF ( ukca_config%l_ukca_ageair ) THEN
   CALL ukca_age_air(row_length, rows, model_levels, ukca_config%timestep,      &
                     z_top_of_model, all_tracers_names, all_tracers,            &
@@ -2226,6 +2229,7 @@ IF (ukca_config%l_ukca_chem) THEN
 
     ! GC_Faster range study: top-level time for the ASADRANGE lines
     CALL asad_range_set_time(timestep_number, i_year, i_month, i_day, i_hour)
+    CALL asad_range_cs2('2_prechem', timestep_number, all_tracers)
     ! End of additional lines 
 
     IF (ukca_config%l_ukca_offline_be) THEN
@@ -2467,6 +2471,7 @@ IF (ukca_config%l_ukca_chem) THEN
              all_tracers(:,:,:,1:n_chem_tracers+n_aero_tracers))
     END IF
 
+    CALL asad_range_cs2('3_postchem', timestep_number, all_tracers)
     IF (ALLOCATED(t_chem)) DEALLOCATE(t_chem)
     IF (ALLOCATED(q_chem)) DEALLOCATE(q_chem)
 
@@ -3031,6 +3036,8 @@ END IF
 ! Reset/deallocate environmental driver fields
 ! This includes fields which are potentially supplied as drivers but may be
 ! calculated internally depending on the UKCA configuration
+CALL asad_range_cs2('4_out', timestep_number, all_tracers)
+
 CALL clear_environment_fields()
 
 ! NB: have_nat3d is only allocated if chemistry is on and should be
