@@ -138,6 +138,8 @@ INTEGER, SAVE :: rk_nrx = 0
 
 ! Clipping switch: .FALSE. = clip32 returns its input
 LOGICAL, PARAMETER :: clip_on = .FALSE.
+! Print switch: .FALSE. = nothing is tracked, counted or printed
+LOGICAL, PARAMETER :: print_on = .FALSE.
 
 ! Linear solver: 1 matrix at entry, 2 inverse pivot, 3 matrix after
 ! factorisation, 4 right-hand side after forward step, 5 solution
@@ -246,6 +248,8 @@ SUBROUTINE asad_range_reset()
 
 IMPLICIT NONE
 
+IF (.NOT. print_on) RETURN
+
 trk_min(:)    = big
 trk_max(:)    = -big
 trk_nzero(:)  = 0
@@ -279,6 +283,8 @@ IMPLICIT NONE
 REAL, INTENT(IN) :: arr(:,:)
 
 INTEGER :: j
+
+IF (.NOT. print_on) RETURN
 
 DO j = 1, SIZE(arr, 2)
   trk_min(j) = MIN(trk_min(j), MINVAL(arr(:,j)))
@@ -426,6 +432,9 @@ INTEGER :: j
 INTEGER :: nsp
 INTEGER :: npts
 
+l_event = .FALSE.
+IF (.NOT. print_on) RETURN
+
 nsp  = MIN(SIZE(arr, 2), maxsp)
 npts = SIZE(arr, 1)
 l_event = (n_fail > 0) .OR. l_noconv .OR. ANY(trk_max(1:nsp) > event_big)
@@ -488,6 +497,7 @@ INTEGER :: lev
 INTEGER :: j
 INTEGER :: id
 
+IF (.NOT. print_on) RETURN
 IF (MOD(step_no, period_steps) /= 0) RETURN
 
 DO lev = 1, maxlev
@@ -574,6 +584,8 @@ REAL, INTENT(IN) :: p_arr(:,:)
 REAL, INTENT(IN) :: l_arr(:,:)
 REAL, INTENT(IN) :: d_arr(:,:)
 
+IF (.NOT. print_on) RETURN
+
 CALL asad_range_track_one(1, p_arr)
 CALL asad_range_track_one(2, l_arr)
 CALL asad_range_track_one(3, d_arr)
@@ -597,6 +609,7 @@ INTEGER :: id
 INTEGER :: j
 INTEGER :: nn
 
+IF (.NOT. print_on) RETURN
 IF (nlev < 1 .OR. nlev > maxlev) RETURN
 IF (rt_nsnap == 0) RETURN
 
@@ -671,6 +684,7 @@ INTEGER, INTENT(IN) :: npts
 INTEGER :: j
 INTEGER :: nn
 
+IF (.NOT. print_on) RETURN
 IF (nlev < 1 .OR. nlev > maxlev) RETURN
 nn = MIN(SIZE(rk_arr, 2), maxrx)
 
@@ -724,6 +738,8 @@ REAL,    INTENT(IN) :: v(:)
 INTEGER :: jl
 REAL    :: a
 
+IF (.NOT. print_on) RETURN
+
 DO jl = 1, SIZE(v)
   a = ABS(v(jl))
   ls_min(q) = MIN(ls_min(q), v(jl))
@@ -755,6 +771,7 @@ REAL,             INTENT(IN) :: tracers(:,:,:,:)
 
 INTEGER :: k
 
+IF (.NOT. print_on) RETURN
 IF (timestep_number > 12) RETURN
 
 DO k = 1, jpctr
