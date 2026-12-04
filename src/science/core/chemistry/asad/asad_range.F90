@@ -137,7 +137,7 @@ CHARACTER(LEN=64), SAVE :: rk_label(maxrx) = ' '
 INTEGER, SAVE :: rk_nrx = 0
 
 ! Clipping switch: .FALSE. = clip32 returns its input
-LOGICAL, PARAMETER :: clip_on = .FALSE.
+LOGICAL, PARAMETER :: clip_on = .TRUE.
 ! Print switch: .FALSE. = nothing is tracked, counted or printed
 LOGICAL, PARAMETER :: print_on = .FALSE.
 
