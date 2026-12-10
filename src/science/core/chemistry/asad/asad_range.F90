@@ -24,6 +24,7 @@ PUBLIC :: asad_range_track_rates, asad_range_accumulate_rates
 PUBLIC :: asad_range_accumulate_rk
 PUBLIC :: clip32
 PUBLIC :: asad_range_ls
+PUBLIC :: asad_range_const
 PUBLIC :: asad_range_cs2
 
 INTERFACE asad_range_print
@@ -769,5 +770,25 @@ DO k = 1, jpctr
 END DO
 
 END SUBROUTINE asad_range_cs2
+
+!------------------------------------------------------------------------------
+! Print min_pivot and max_val of the linear solver once per thread
+SUBROUTINE asad_range_const(min_pivot, max_val)
+
+IMPLICIT NONE
+
+REAL, INTENT(IN) :: min_pivot
+REAL, INTENT(IN) :: max_val
+
+LOGICAL, SAVE    :: done = .FALSE.
+!$OMP THREADPRIVATE(done)
+CHARACTER(LEN=100) :: msg
+
+IF (done) RETURN
+done = .TRUE.
+WRITE(msg, '(A,1X,I0,2(1X,ES25.16E3))') 'ASADCST', mype, min_pivot, max_val
+CALL umPrint(msg, src='asad_range_mod')
+
+END SUBROUTINE asad_range_const
 
 END MODULE asad_range_mod

@@ -602,7 +602,7 @@ SUBROUTINE splinslv2(n_points, bb, xx, min_pivot, max_val,                     &
 USE asad_mod, ONLY: jpcspf, spfjsize_max, total
 USE parkind1, ONLY: jprb, jpim
 USE yomhook, ONLY: lhook, dr_hook
-USE asad_range_mod, ONLY: clip32, asad_range_ls
+USE asad_range_mod, ONLY: clip32, asad_range_ls, asad_range_const
 
 IMPLICIT NONE
 !
@@ -660,6 +660,8 @@ REAL(KIND=jprb)               :: zhook_handle
 CHARACTER(LEN=*), PARAMETER :: RoutineName='SPLINSLV2'
 
 IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
+
+CALL asad_range_const(min_pivot, max_val)
 
 DO j = 1, total
   CALL asad_range_ls(1, spfj(:,j))
